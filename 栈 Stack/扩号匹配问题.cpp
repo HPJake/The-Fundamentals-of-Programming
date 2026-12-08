@@ -8,7 +8,7 @@ int main(){
     cin >> n;
     for (int i = 0; i < n; i++){
         string s, x;
-        stack<char> st;
+        stack<char> st; //这个stack可以不用，见“例题(15.2)排队游戏”
         stack<int> pos; //记录'('的位置，栈顶为最右边的左括号
         cin >> s;
         x = s;
