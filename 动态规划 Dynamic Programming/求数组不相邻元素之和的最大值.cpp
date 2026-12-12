@@ -8,7 +8,7 @@ int main(){
     int dp[N]; //定义 dp[i] 为前i个元素互不相邻元素的最大值
 
     cin >> n;
-    for (int i = 1; i <= n; i++){
+    for (int i =g 1; i <= n; i++){
         cin >> a[i];
     }
 

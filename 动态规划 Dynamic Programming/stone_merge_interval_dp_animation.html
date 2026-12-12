@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>石子归并 · 区间DP动画</title>
+  <style>
+    :root{
+      --bg:#0f172a;
+      --panel:#111827;
+      --panel2:#1f2937;
+      --text:#e5e7eb;
+      --muted:#94a3b8;
+      --blue:#60a5fa;
+      --green:#34d399;
+      --yellow:#fbbf24;
+      --red:#f87171;
+      --violet:#a78bfa;
+      --line:#334155;
+      --white:#fff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:linear-gradient(180deg,#020617,#0f172a 20%,#111827);
+      color:var(--text);
+    }
+    .wrap{max-width:1300px;margin:0 auto;padding:20px}
+    h1{font-size:28px;margin:0 0 8px}
+    .subtitle{color:var(--muted);line-height:1.6;margin-bottom:18px}
+    .grid{display:grid;grid-template-columns:380px 1fr;gap:16px}
+    .card{background:rgba(17,24,39,.95);border:1px solid #243041;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .card h2{font-size:18px;margin:0 0 12px;color:#dbeafe}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    button{
+      background:#1d4ed8;border:none;color:white;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600;
+    }
+    button.secondary{background:#334155}
+    button.green{background:#059669}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    input[type="text"]{
+      width:100%;padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#0b1220;color:var(--text);
+    }
+    .small{font-size:13px;color:var(--muted)}
+    .kbd{display:inline-block;padding:1px 8px;border-radius:6px;background:#0b1220;border:1px solid #334155;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#0b1220;border:1px solid #334155;color:#cbd5e1;font-size:13px;margin-right:6px;margin-bottom:6px}
+    .stones{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+    .stone{
+      min-width:58px;height:58px;border-radius:16px;display:flex;flex-direction:column;justify-content:center;align-items:center;
+      background:#1e293b;border:2px solid #334155;color:#f8fafc;transition:.2s;
+    }
+    .stone.active{border-color:var(--yellow);background:#3b2f0f;box-shadow:0 0 0 3px rgba(251,191,36,.15)}
+    .stone.left{border-color:var(--green);background:#042f2e}
+    .stone.right{border-color:var(--blue);background:#0c2445}
+    .stone.cutAfter{position:relative}
+    .stone.cutAfter::after{
+      content:"|"; position:absolute; right:-10px; top:50%; transform:translateY(-50%);
+      color:var(--red); font-size:24px; font-weight:800;
+    }
+    .stone .idx{font-size:12px;color:#cbd5e1}
+    .stone .val{font-size:20px;font-weight:700}
+
+    table{border-collapse:collapse;width:100%}
+    th,td{border:1px solid #334155;text-align:center;padding:8px;min-width:58px;height:52px}
+    th{background:#172033}
+    td{background:#0b1220;position:relative}
+    td.disabled{color:#4b5563;background:#09101c}
+    td.done{background:#10223d}
+    td.current{background:#3b2f0f;outline:2px solid var(--yellow);color:#fff4cf}
+    td.depA{background:#042f2e;outline:2px solid var(--green)}
+    td.depB{background:#0c2445;outline:2px solid var(--blue)}
+    td.cand{background:#3a1d4c;outline:2px solid var(--violet)}
+    .cellTop{position:absolute;left:6px;top:4px;font-size:11px;color:#93c5fd}
+    .formula{line-height:1.8;font-size:16px;background:#0b1220;border:1px solid #223049;border-radius:12px;padding:12px;margin-top:10px}
+    .formula .hl{color:#fde68a;font-weight:700}
+    .formula .good{color:#6ee7b7;font-weight:700}
+    .formula .bad{color:#93c5fd;font-weight:700}
+    .steps{max-height:280px;overflow:auto;background:#0b1220;border:1px solid #223049;border-radius:12px;padding:12px;font-size:14px;line-height:1.7}
+    .stepitem{padding:6px 8px;border-radius:8px;margin-bottom:6px;background:#101827}
+    .stepitem.active{background:#332701;border:1px solid #7c5a03}
+    .legend span{display:inline-flex;align-items:center;margin-right:12px;margin-bottom:8px;font-size:13px;color:#cbd5e1}
+    .legend i{display:inline-block;width:16px;height:16px;border-radius:4px;margin-right:6px;border:1px solid #475569}
+    .footer{margin-top:14px;font-size:13px;color:#94a3b8;line-height:1.7}
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .mini{background:#0b1220;border:1px solid #223049;border-radius:12px;padding:10px}
+    .mini .label{font-size:12px;color:#94a3b8}
+    .mini .value{font-size:20px;font-weight:800;color:#f8fafc;margin-top:6px}
+    @media (max-width: 980px){
+      .grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>石子归并 · 区间 DP 动画</h1>
+    <div class="subtitle">
+      目标：理解为什么 <b>dp[i][j]</b> 表示区间 <b>[i,j]</b> 的最小合并得分，
+      以及为什么要按 <b>区间长度 len 从小到大</b> 填表。<br>
+      本动画重点展示：<b>初始化</b>、<b>长度分层填表</b>、<b>枚举分界点 k</b>、<b>状态转移公式</b>。
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>① 输入与控制</h2>
+        <div class="small">请输入石子堆数量（用逗号分隔），例如：<b>3,5,2,4</b></div>
+        <input id="arrInput" type="text" value="3,5,2,4" />
+        <div class="controls">
+          <button id="buildBtn">重新生成动画</button>
+          <button id="prevBtn" class="secondary">上一步 ←</button>
+          <button id="nextBtn">下一步 → / 空格</button>
+          <button id="playBtn" class="green">自动播放 P</button>
+          <button id="resetBtn" class="secondary">重置 R</button>
+        </div>
+        <div style="margin-top:10px">
+          <span class="pill">←/→：前一步 / 后一步</span>
+          <span class="pill">Space：下一步</span>
+          <span class="pill">P：播放/暂停</span>
+          <span class="pill">R：重置</span>
+          <span class="pill">H：显示/隐藏帮助</span>
+        </div>
+
+        <div class="stats" style="margin-top:14px">
+          <div class="mini"><div class="label">当前步骤</div><div class="value" id="stepCount">0 / 0</div></div>
+          <div class="mini"><div class="label">当前区间长度 len</div><div class="value" id="lenVal">-</div></div>
+          <div class="mini"><div class="label">当前区间 [i, j]</div><div class="value" id="intervalVal">-</div></div>
+          <div class="mini"><div class="label">当前分界点 k</div><div class="value" id="kVal">-</div></div>
+        </div>
+
+        <h2 style="margin-top:18px">② 当前区间与分割</h2>
+        <div id="stonesView" class="stones"></div>
+
+        <div class="legend" style="margin-top:8px">
+          <span><i style="background:#3b2f0f;border-color:#fbbf24"></i>当前总区间 [i,j]</span>
+          <span><i style="background:#042f2e;border-color:#34d399"></i>左子区间 [i,k]</span>
+          <span><i style="background:#0c2445;border-color:#60a5fa"></i>右子区间 [k+1,j]</span>
+        </div>
+
+        <div class="formula" id="formulaBox"></div>
+
+        <div id="helpBox" class="footer">
+          <b>你要特别观察的点：</b><br>
+          1. 先算 <b>len=1</b>（也就是 <b>dp[i][i]=0</b>），再算 <b>len=2,3,...,n</b>。<br>
+          2. 计算 <b>dp[i][j]</b> 时，会用到更短的区间：<b>dp[i][k]</b> 和 <b>dp[k+1][j]</b>。<br>
+          3. 每个分界点 <b>k</b> 都会产生一个候选答案：<b>dp[i][k] + dp[k+1][j] + sum(j)-sum(i-1)</b>。<br>
+          4. 最后对所有候选取 <b>min</b>。<br>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>③ DP 填表动画</h2>
+        <div class="small">表中只使用上三角部分：<b>dp[i][j]</b> 表示把第 i 堆到第 j 堆石子合并成一堆的最小总得分。</div>
+        <div style="overflow:auto;margin-top:10px">
+          <table id="dpTable"></table>
+        </div>
+
+        <h2 style="margin-top:18px">④ 事件日志</h2>
+        <div class="steps" id="logBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const arrInput = document.getElementById('arrInput');
+    const buildBtn = document.getElementById('buildBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const helpBox = document.getElementById('helpBox');
+
+    const stepCount = document.getElementById('stepCount');
+    const lenVal = document.getElementById('lenVal');
+    const intervalVal = document.getElementById('intervalVal');
+    const kVal = document.getElementById('kVal');
+    const stonesView = document.getElementById('stonesView');
+    const formulaBox = document.getElementById('formulaBox');
+    const dpTable = document.getElementById('dpTable');
+    const logBox = document.getElementById('logBox');
+
+    let arr = [3,5,2,4];
+    let n = arr.length;
+    let prefix = [];
+    let steps = [];
+    let current = 0;
+    let timer = null;
+
+    function parseInput(){
+      const raw = arrInput.value.trim();
+      const nums = raw.split(/[,，\s]+/).filter(Boolean).map(Number);
+      if(nums.length === 0 || nums.some(x => !Number.isFinite(x) || x < 0)){
+        alert('请输入非负整数序列，例如：3,5,2,4');
+        return null;
+      }
+      if(nums.length > 8){
+        alert('为了动画更清晰，建议最多输入 8 堆石子。');
+        return null;
+      }
+      return nums;
+    }
+
+    function buildPrefix(){
+      prefix = Array(n + 1).fill(0);
+      for(let i=1;i<=n;i++) prefix[i] = prefix[i-1] + arr[i-1];
+    }
+
+    function rangeSum(i,j){
+      return prefix[j] - prefix[i-1];
+    }
+
+    function clone2D(mat){
+      return mat.map(row => row.slice());
+    }
+
+    function buildSteps(){
+      const dp = Array.from({length:n+1},()=>Array(n+1).fill(null));
+      steps = [];
+      steps.push({
+        type:'intro',
+        dp: clone2D(dp),
+        message:`开始。石子序列为 [${arr.join(', ')}]。我们定义 dp[i][j] 表示把第 i 堆到第 j 堆合并成一堆的最小总得分。`,
+        len:null,i:null,j:null,k:null
+      });
+
+      for(let i=1;i<=n;i++){
+        dp[i][i] = 0;
+        steps.push({
+          type:'init',
+          dp: clone2D(dp),
+          i,j:i,k:null,len:1,
+          message:`初始化主对角线：dp[${i}][${i}] = 0。因为只有一堆石子，不需要合并，得分为 0。`
+        });
+      }
+
+      for(let len=2; len<=n; len++){
+        steps.push({
+          type:'lenStart',
+          dp: clone2D(dp),
+          len,i:null,j:null,k:null,
+          message:`现在开始计算区间长度 len = ${len} 的所有状态。为什么可以这样做？因为长度为 ${len} 的区间，只会依赖更短的区间，而更短区间已经算完了。`
+        });
+
+        for(let i=1; i<=n-len+1; i++){
+          const j = i + len - 1;
+          const cost = rangeSum(i,j);
+          let best = Infinity;
+          let bestK = null;
+          steps.push({
+            type:'cellStart',
+            dp: clone2D(dp),
+            len,i,j,k:null,cost,
+            message:`开始计算 dp[${i}][${j}]。区间 [${i},${j}] 的石子总数 cost = S(${i},${j}) = ${cost}。接下来枚举最后一次合并的分界点 k。`
+          });
+
+          for(let k=i; k<j; k++){
+            const left = dp[i][k];
+            const right = dp[k+1][j];
+            const cand = left + right + cost;
+            const oldBest = best;
+            if(cand < best){
+              best = cand;
+              bestK = k;
+            }
+            steps.push({
+              type:'tryK',
+              dp: clone2D(dp),
+              len,i,j,k,cost,left,right,cand,best,oldBest,bestK,
+              message:`枚举 k = ${k}：把区间 [${i},${j}] 分成 [${i},${k}] 和 [${k+1},${j}]。候选值 = dp[${i}][${k}] + dp[${k+1}][${j}] + ${cost} = ${left} + ${right} + ${cost} = ${cand}。当前最小值更新为 ${best}。`
+            });
+          }
+
+          dp[i][j] = best;
+          steps.push({
+            type:'cellDone',
+            dp: clone2D(dp),
+            len,i,j,k:bestK,cost,best,bestK,
+            message:`完成 dp[${i}][${j}] = ${best}。最佳分界点是 k = ${bestK}。`
+          });
+        }
+      }
+
+      steps.push({
+        type:'finish',
+        dp: clone2D(dp),
+        len:n,i:1,j:n,k:null,
+        message:`全部填表完成。最终答案是 dp[1][${n}] = ${dp[1][n]}。`
+      });
+    }
+
+    function renderStones(step){
+      stonesView.innerHTML = '';
+      for(let idx=1; idx<=n; idx++){
+        const stone = document.createElement('div');
+        stone.className = 'stone';
+        if(step.i && step.j && idx>=step.i && idx<=step.j) stone.classList.add('active');
+        if(step.k && step.i && idx>=step.i && idx<=step.k) stone.classList.add('left');
+        if(step.k && step.j && idx>=step.k+1 && idx<=step.j) stone.classList.add('right');
+        if(step.k && idx===step.k) stone.classList.add('cutAfter');
+        stone.innerHTML = `<div class="idx">第${idx}堆</div><div class="val">${arr[idx-1]}</div>`;
+        stonesView.appendChild(stone);
+      }
+    }
+
+    function cellClass(i,j,step){
+      if(j < i) return 'disabled';
+      const val = step.dp?.[i]?.[j];
+      let cls = '';
+      if(val !== null) cls = 'done';
+      if(step.i===i && step.j===j) cls = 'current';
+      if(step.k!=null){
+        if(step.i===i && step.k===j) cls = 'depA';
+        if(step.k+1===i && step.j===j) cls = 'depB';
+      }
+      return cls;
+    }
+
+    function renderTable(step){
+      let html = '<tr><th>i\\j</th>';
+      for(let j=1;j<=n;j++) html += `<th>${j}</th>`;
+      html += '</tr>';
+      for(let i=1;i<=n;i++){
+        html += `<tr><th>${i}</th>`;
+        for(let j=1;j<=n;j++){
+          if(j<i){
+            html += `<td class="disabled"></td>`;
+            continue;
+          }
+          const cls = cellClass(i,j,step);
+          const val = step.dp[i][j];
+          let inner = val===null ? '' : String(val);
+          html += `<td class="${cls}">${inner}</td>`;
+        }
+        html += '</tr>';
+      }
+      dpTable.innerHTML = html;
+    }
+
+    function renderFormula(step){
+      if(step.type === 'intro'){
+        formulaBox.innerHTML = `
+          <div><span class="hl">定义：</span> dp[i][j] = 把第 i 堆到第 j 堆合并成一堆的最小总得分。</div>
+          <div style="margin-top:8px"><span class="hl">关键思路：</span> 枚举最后一次合并的分界点 k。</div>
+        `;
+        return;
+      }
+      if(step.type === 'init'){
+        formulaBox.innerHTML = `
+          <div>初始化：<span class="good">dp[${step.i}][${step.j}] = 0</span></div>
+          <div class="small">原因：只有一堆石子，不需要合并。</div>
+        `;
+        return;
+      }
+      if(step.type === 'lenStart'){
+        formulaBox.innerHTML = `
+          <div>现在开始处理 <span class="hl">len = ${step.len}</span> 的所有区间。</div>
+          <div class="small">区间 DP 按长度遍历，是因为长区间依赖短区间。</div>
+        `;
+        return;
+      }
+      if(step.type === 'cellStart'){
+        formulaBox.innerHTML = `
+          <div>当前要求：<span class="hl">dp[${step.i}][${step.j}]</span></div>
+          <div>区间和：<span class="good">S(${step.i},${step.j}) = sum[${step.j}] - sum[${step.i-1}] = ${step.cost}</span></div>
+          <div style="margin-top:8px">转移：<span class="hl">dp[i][j] = min(dp[i][k] + dp[k+1][j] + S(i,j))</span></div>
+          <div class="small">接下来枚举 k = ${step.i} ... ${step.j-1}</div>
+        `;
+        return;
+      }
+      if(step.type === 'tryK'){
+        const improved = step.cand === step.best;
+        formulaBox.innerHTML = `
+          <div>正在尝试分界点 <span class="hl">k = ${step.k}</span></div>
+          <div>左区间：<span class="good">dp[${step.i}][${step.k}] = ${step.left}</span></div>
+          <div>右区间：<span class="bad">dp[${step.k+1}][${step.j}] = ${step.right}</span></div>
+          <div>区间和：<span class="hl">S(${step.i},${step.j}) = ${step.cost}</span></div>
+          <div style="margin-top:8px">候选值：
+            <span class="hl">${step.left} + ${step.right} + ${step.cost} = ${step.cand}</span>
+          </div>
+          <div style="margin-top:8px">当前最优：<span class="${improved?'good':'hl'}">${step.best}</span></div>
+        `;
+        return;
+      }
+      if(step.type === 'cellDone'){
+        formulaBox.innerHTML = `
+          <div>区间 <span class="hl">[${step.i},${step.j}]</span> 计算完成：</div>
+          <div style="margin-top:8px"><span class="good">dp[${step.i}][${step.j}] = ${step.best}</span></div>
+          <div class="small">最佳分界点：k = ${step.bestK}</div>
+        `;
+        return;
+      }
+      if(step.type === 'finish'){
+        formulaBox.innerHTML = `
+          <div><span class="good">全部填表完成</span></div>
+          <div style="margin-top:8px">最终答案：<span class="hl">dp[1][${n}] = ${step.dp[1][n]}</span></div>
+          <div class="small">这表示把全部 n 堆石子合并成一堆的最小总得分。</div>
+        `;
+      }
+    }
+
+    function renderLog(step){
+      let html = '';
+      const start = Math.max(0, current - 7);
+      const end = Math.min(steps.length - 1, current + 2);
+      for(let idx=start; idx<=end; idx++){
+        html += `<div class="stepitem ${idx===current?'active':''}"><b>Step ${idx}</b>：${steps[idx].message}</div>`;
+      }
+      logBox.innerHTML = html;
+    }
+
+    function render(){
+      const step = steps[current];
+      stepCount.textContent = `${current} / ${steps.length - 1}`;
+      lenVal.textContent = step.len ?? '-';
+      intervalVal.textContent = (step.i && step.j) ? `[${step.i}, ${step.j}]` : '-';
+      kVal.textContent = step.k ?? '-';
+      renderStones(step);
+      renderTable(step);
+      renderFormula(step);
+      renderLog(step);
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === steps.length - 1;
+    }
+
+    function next(){
+      if(current < steps.length - 1){ current++; render(); }
+      else stopPlay();
+    }
+    function prev(){ if(current > 0){ current--; render(); } }
+    function reset(){ current = 0; render(); stopPlay(); }
+
+    function stopPlay(){
+      if(timer){ clearInterval(timer); timer = null; playBtn.textContent = '自动播放 P'; }
+    }
+    function togglePlay(){
+      if(timer){ stopPlay(); return; }
+      playBtn.textContent = '暂停 P';
+      timer = setInterval(()=>{
+        if(current >= steps.length - 1){ stopPlay(); return; }
+        next();
+      }, 1200);
+    }
+
+    function regenerate(){
+      const nums = parseInput();
+      if(!nums) return;
+      arr = nums;
+      n = arr.length;
+      stopPlay();
+      buildPrefix();
+      buildSteps();
+      current = 0;
+      render();
+    }
+
+    buildBtn.addEventListener('click', regenerate);
+    prevBtn.addEventListener('click', prev);
+    nextBtn.addEventListener('click', next);
+    playBtn.addEventListener('click', togglePlay);
+    resetBtn.addEventListener('click', reset);
+
+    document.addEventListener('keydown', (e)=>{
+      if(e.target.tagName === 'INPUT'){
+        if(e.key === 'Enter') regenerate();
+        return;
+      }
+      if(e.key === 'ArrowRight'){ e.preventDefault(); next(); }
+      else if(e.key === 'ArrowLeft'){ e.preventDefault(); prev(); }
+      else if(e.key === ' '){ e.preventDefault(); next(); }
+      else if(e.key.toLowerCase() === 'r'){ e.preventDefault(); reset(); }
+      else if(e.key.toLowerCase() === 'p'){ e.preventDefault(); togglePlay(); }
+      else if(e.key.toLowerCase() === 'h'){ e.preventDefault(); helpBox.style.display = helpBox.style.display === 'none' ? 'block' : 'none'; }
+    });
+
+    regenerate();
+  </script>
+</body>
+</html>
